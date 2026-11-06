@@ -66,13 +66,28 @@ def login(
     response: Response,
     db: Session = Depends(get_db)
 ):
-    request.state.audit_attempted_username = payload.username
-    user = db.query(User).filter(User.username == payload.username).first()
+    identifier = (payload.username or payload.email or "").strip()
+    request.state.audit_attempted_username = identifier
+    if not identifier:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect username or password",
+        )
+
+    normalized_identifier = identifier.lower()
+    user = (
+        db.query(User).filter(User.username == identifier).first()
+        or db.query(User).filter(func.lower(func.trim(User.username)) == normalized_identifier).first()
+        or db.query(User).filter(func.lower(func.trim(User.email)) == normalized_identifier).first()
+    )
+
     if not user or not verify_password(payload.password, user.password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
         )
+
+    request.state.audit_attempted_username = user.username
     
     if not user.is_active:
         raise HTTPException(
@@ -152,6 +167,7 @@ def login(
         "token_type": "cookie" if is_web_client else "bearer",
         "role": user.roles,
         "roles": user.roles,
+        "user_id": user.user_id,
         "idle_timeout_minutes": settings.IDLE_TIMEOUT_MINUTES,
         "absolute_timeout_minutes": settings.SESSION_ABSOLUTE_TIMEOUT_MINUTES,
     }

@@ -3,6 +3,7 @@ from jose import JWTError, jwt
 from passlib.context import CryptContext
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.user import User
@@ -49,6 +50,8 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         raise credentials_exception
         
     user = db.query(User).filter(User.username == username).first()
+    if user is None:
+        user = db.query(User).filter(func.lower(func.trim(User.email)) == username.strip().lower()).first()
     if user is None:
         raise credentials_exception
     return user

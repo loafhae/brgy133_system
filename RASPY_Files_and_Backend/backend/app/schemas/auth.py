@@ -8,6 +8,7 @@ class Token(BaseModel):
     token_type: str
     role: Optional[str] = None
     roles: Optional[str] = None
+    user_id: Optional[int] = None
     idle_timeout_minutes: int
     absolute_timeout_minutes: int
 
@@ -16,9 +17,19 @@ class MfaVerifyRequest(BaseModel):
     otp: str = Field(..., min_length=6, max_length=6, pattern=r"^\d{6}$")
 
 class LoginRequest(BaseModel):
-    username: str = Field(..., min_length=1)
+    username: Optional[str] = None
+    email: Optional[str] = None
     password: str = Field(..., min_length=1)
     required_role: Optional[str] = None
+
+    @model_validator(mode="after")
+    def validate_identifier(self):
+        identifier = (self.username or self.email or "").strip()
+        if not identifier:
+            raise ValueError("Username or email is required")
+        if not self.username:
+            self.username = identifier
+        return self
 
 class UserResponse(BaseModel):
     user_id: int

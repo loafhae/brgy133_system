@@ -3,6 +3,7 @@ import hmac
 
 from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
@@ -88,6 +89,8 @@ def get_current_user(
         user = db.query(User).filter(User.user_id == int(sub)).first()
     else:
         user = db.query(User).filter(User.username == str(sub)).first()
+        if user is None:
+            user = db.query(User).filter(func.lower(func.trim(User.email)) == str(sub).strip().lower()).first()
 
     if user is None:
         raise HTTPException(

@@ -55,14 +55,16 @@ class _LoginScreenState extends State<LoginScreen>
       _errorMessage = '';
     });
     try {
+      final trimmedIdentifier = _usernameController.text.trim();
       final data = await ApiService.post('/auth/login', {
-        'username': _usernameController.text.trim(),
+        'username': trimmedIdentifier,
+        if (trimmedIdentifier.contains('@')) 'email': trimmedIdentifier,
         'password': _passwordController.text,
       }, auth: false);
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('auth_token', data['access_token']);
-      await prefs.setString('username', _usernameController.text.trim());
+      await prefs.setString('username', trimmedIdentifier);
 
       try {
         final me = await ApiService.get('/auth/me');
@@ -82,6 +84,9 @@ class _LoginScreenState extends State<LoginScreen>
           final String? profilePic = me['profile_pic'];
           if (profilePic != null && profilePic.isNotEmpty) {
             await prefs.setString('profile_pic', profilePic);
+          }
+          if (me['username'] != null && me['username'].toString().isNotEmpty) {
+            await prefs.setString('username', me['username'].toString());
           }
         }
       } catch (_) {
@@ -259,12 +264,12 @@ class _LoginScreenState extends State<LoginScreen>
             // Error banner
             if (_errorMessage.isNotEmpty) AppTheme.errorBanner(_errorMessage),
 
-            // Username field
+            // Username or Email field
             TextFormField(
               controller: _usernameController,
               textInputAction: TextInputAction.next,
               decoration: AppTheme.inputDecoration(
-                label: 'Username',
+                label: 'Username or Email',
                 prefixIcon: const Icon(
                   Icons.person_outline_rounded,
                   color: AppTheme.primaryGreen,
@@ -272,7 +277,7 @@ class _LoginScreenState extends State<LoginScreen>
                 ),
               ),
               validator: (v) => v == null || v.trim().isEmpty
-                  ? 'Please enter your username'
+                  ? 'Please enter your username or email'
                   : null,
             ),
             const SizedBox(height: 14),

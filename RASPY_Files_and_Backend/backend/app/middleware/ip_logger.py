@@ -6,6 +6,7 @@ from starlette.middleware.base import (
     Request,
     Response,
 )
+from sqlalchemy import func
 from app.database import SessionLocal, get_db
 from app.models.audit import AuditLog
 from app.models.user import User
@@ -172,6 +173,8 @@ def _record_request(request: Request, status_code: int, *, failed: bool) -> None
                     user = db.query(User).filter(User.user_id == int(subject)).first()
                 else:
                     user = db.query(User).filter(User.username == str(subject)).first()
+                    if user is None:
+                        user = db.query(User).filter(func.lower(func.trim(User.email)) == str(subject).strip().lower()).first()
 
         action, target_table, target_id = _request_action(path, method, failed)
         # Use human-friendly description — never expose raw paths, usernames, or HTTP internals

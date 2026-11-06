@@ -95,10 +95,14 @@ export function AuthProvider({ children }) {
       requiredRole = usernameOrObj.requiredRole || usernameOrObj.required_role || requiredRoleParam;
     }
 
+    const rawIdentifier = typeof username === 'string' ? username.trim() : (username?.username ? String(username.username).trim() : '');
     const payload = { 
-      username: typeof username === 'string' ? username : username?.username, 
+      username: rawIdentifier, 
       password 
     };
+    if (rawIdentifier && rawIdentifier.includes('@')) {
+      payload.email = rawIdentifier;
+    }
     if (requiredRole) {
       payload.required_role = requiredRole;
     }

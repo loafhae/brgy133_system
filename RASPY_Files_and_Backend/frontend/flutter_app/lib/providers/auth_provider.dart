@@ -18,8 +18,10 @@ class AuthProvider with ChangeNotifier {
     notifyListeners();
 
     try {
+      final trimmedIdentifier = email.trim();
       final response = await ApiService.post('/auth/login', {
-        'email': email,
+        'username': trimmedIdentifier,
+        'email': trimmedIdentifier,
         'password': password,
       });
 
@@ -28,12 +30,13 @@ class AuthProvider with ChangeNotifier {
         final prefs = await SharedPreferences.getInstance();
 
         final rawUserId = data['user_id'] ?? data['resident_id'] ?? data['id'];
-        final int userId = rawUserId is int
-            ? rawUserId
-            : int.parse(rawUserId.toString());
-
-        await prefs.setInt('user_id', userId);
-        await prefs.setInt('resident_id', userId);
+        if (rawUserId != null) {
+          final int userId = rawUserId is int
+              ? rawUserId
+              : (int.tryParse(rawUserId.toString()) ?? 0);
+          await prefs.setInt('user_id', userId);
+          await prefs.setInt('resident_id', userId);
+        }
 
         if (data['access_token'] != null) {
           await prefs.setString('token', data['access_token']);
