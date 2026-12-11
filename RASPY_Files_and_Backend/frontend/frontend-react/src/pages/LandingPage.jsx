@@ -13,7 +13,7 @@ import {
   Shield, CheckCircle, Videocam,
   NotificationsActive, LocationOn, Phone, Email, Policy, Gavel, Cookie as CookieIcon,
   WarningAmber, Security, InfoOutlined, AccessTime,
-  Menu as MenuIcon, Close as CloseIcon, GetApp, HelpOutline,
+  Menu as MenuIcon, Close as CloseIcon, GetApp, HelpOutlineOutlined,
   Call, Smartphone, Check, DownloadDone
 } from '@mui/icons-material';
 import api from '../api/client';
@@ -1193,7 +1193,7 @@ export default function LandingPage() {
                     variant="outlined"
                     size="large"
                     onClick={() => setInstallGuideOpen(true)}
-                    startIcon={<HelpOutline sx={{ fontSize: 19 }} />}
+                    startIcon={<HelpOutlineOutlined sx={{ fontSize: 19 }} />}
                     sx={{
                       borderColor: '#cbd5e1',
                       color: '#475569',

@@ -10,8 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-import firebase_admin
-from firebase_admin import credentials
+from app.services.firebase_service import initialize_firebase
 
 from app.config import settings, validate_deployment_settings
 from app.database import engine, Base, get_db
@@ -53,12 +52,10 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
 
     try:
-        if not firebase_admin._apps:
-            cred_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "serviceAccountKey.json")
-            if os.path.exists(cred_path):
-                cred = credentials.Certificate(cred_path)
-                firebase_admin.initialize_app(cred)
-                print("[OK] Firebase Admin SDK initialized successfully.")
+        initialize_firebase()
+        print("[OK] Firebase Admin SDK initialized successfully.")
+    except FileNotFoundError:
+        print("[WARN] Firebase credentials file is missing. Push delivery is unavailable.")
     except Exception as e:
         print(f"[ERROR] Failed to initialize Firebase Admin SDK: {e}")
 

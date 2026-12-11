@@ -1,13 +1,9 @@
 import 'dart:convert';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'api_service.dart';
-
-@pragma('vm:entry-point')
-void _onDidReceiveBackgroundNotificationResponse(
-  NotificationResponse response,
-) {}
 
 class NotificationService {
   static final FirebaseMessaging _messaging = FirebaseMessaging.instance;
@@ -27,12 +23,38 @@ class NotificationService {
     enableVibration: true,
   );
 
+  static const _collectionChannel = AndroidNotificationChannel(
+    'garbage_collection_alerts',
+    'Garbage Collection Alerts',
+    description:
+        'Alerts when a garbage truck is confirmed in a collection zone',
+    importance: Importance.high,
+    playSound: true,
+    enableVibration: true,
+  );
+
+  static bool get _isAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   static Future<void> initialize() async {
     if (_localInitialized) return;
     _localInitialized = true;
 
-    await _messaging.requestPermission(alert: true, badge: true, sound: true);
+    if (_isAndroid) {
+      await _initializeAndroidNotifications();
+    } else if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      await _messaging.setForegroundNotificationPresentationOptions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+    }
 
+    setupForegroundListener();
+    await _messaging.requestPermission(alert: true, badge: true, sound: true);
+  }
+
+  static Future<void> _initializeAndroidNotifications() async {
     const androidSettings = AndroidInitializationSettings(
       '@mipmap/ic_launcher',
     );
@@ -51,17 +73,14 @@ class NotificationService {
           } catch (_) {}
         }
       },
-      onDidReceiveBackgroundNotificationResponse:
-          _onDidReceiveBackgroundNotificationResponse,
     );
 
-    await _localNotifications
+    final android = _localNotifications
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
-        >()
-        ?.createNotificationChannel(_channel);
-
-    setupForegroundListener();
+        >();
+    await android?.createNotificationChannel(_channel);
+    await android?.createNotificationChannel(_collectionChannel);
   }
 
   static void setupForegroundListener() {
@@ -72,11 +91,15 @@ class NotificationService {
       final title = message.notification?.title;
       final body = message.notification?.body;
       debugPrint('[FCM] Foreground notification received: $title');
-      _showLocalNotification(title, body, message.data);
+      if (_isAndroid) {
+        _showLocalNotification(title, body, message.data);
+      }
     });
 
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      debugPrint('[FCM] User tapped notification: ${message.notification?.title}');
+      debugPrint(
+        '[FCM] User tapped notification: ${message.notification?.title}',
+      );
       final route = message.data['route'];
       if (route != null) {
         navigatorKey.currentState?.pushNamed(route);
@@ -100,10 +123,13 @@ class NotificationService {
     String? body,
     Map<String, dynamic> data,
   ) async {
+    final channel = data['event_type'] == 'truck_present'
+        ? _collectionChannel
+        : _channel;
     final androidDetails = AndroidNotificationDetails(
-      _channel.id,
-      _channel.name,
-      channelDescription: _channel.description,
+      channel.id,
+      channel.name,
+      channelDescription: channel.description,
       importance: Importance.high,
       priority: Priority.high,
       playSound: true,

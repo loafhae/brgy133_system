@@ -2,25 +2,21 @@ import json
 import time
 from datetime import datetime
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, Query, status
+from firebase_admin import messaging
 from app.services.websocket_manager import manager
 from app.dependencies import is_valid_detector_authorization, require_detector_key
 from app.database import SessionLocal
 from app.models.detection import DetectionLog, Notification
-from app.models.user import User, Resident
+from app.models.user import Resident
 from app.models.audit import AuditLog
 from app.services.auth_service import decode_access_token
-
-try:
-    from firebase_admin import messaging
-except ImportError:
-    messaging = None
+from app.services.truck_push import truck_push_options
 
 router = APIRouter(tags=["websocket"])
 
 from app.models.settings import SystemSetting
 
-R_PRES = 100
-R_MISS = 60
+FCM_MULTICAST_LIMIT = 500
 DEFAULT_CAMERAS = {
     1: "Cam 1 - Delivery Area",
     2: "Cam 2 - Loading Bay",
@@ -131,7 +127,6 @@ def process_detection_event(payload, client_ip=None):
         return None
 
     if event_type == "camera_switched":
-        prev = active_camera_id
         active_camera_id = camera_id
         _ensure_cameras()
         for cid in camera_states:
@@ -199,22 +194,18 @@ def process_detection_event(payload, client_ip=None):
                 db.add(notif)
                 _last_notification_time = time.time()
 
-                if messaging:
-                    try:
-                        residents_with_tokens = db.query(Resident).filter(Resident.fcm_token != None).all()
-                        tokens = [r.fcm_token for r in residents_with_tokens if r.fcm_token]
-                        if tokens:
-                            fcm_message = messaging.MulticastMessage(
-                                notification=messaging.Notification(
-                                    title="Garbage Truck Detected",
-                                    body="The garbage truck is now in your area. Please prepare your waste for collection.",
-                                ),
-                                tokens=tokens,
-                            )
-                            response = messaging.send_each_for_multicast(fcm_message)
-                            print(f"[FCM] Detection push sent: {response.success_count} success, {response.failure_count} failures")
-                    except Exception as e:
-                        print(f"[FCM] Failed to send detection push: {e}")
+                try:
+                    residents_with_tokens = db.query(Resident).filter(Resident.fcm_token.is_not(None)).all()
+                    tokens = list(dict.fromkeys(r.fcm_token for r in residents_with_tokens if r.fcm_token))
+                    for start in range(0, len(tokens), FCM_MULTICAST_LIMIT):
+                        fcm_message = messaging.MulticastMessage(
+                            tokens=tokens[start:start + FCM_MULTICAST_LIMIT],
+                            **truck_push_options(notif.title, notif.message),
+                        )
+                        response = messaging.send_each_for_multicast(fcm_message)
+                        print(f"[FCM] Detection push sent: {response.success_count} success, {response.failure_count} failures")
+                except Exception as e:
+                    print(f"[FCM] Failed to send detection push: {e}")
 
             audit = AuditLog(
                 user_id=None,
@@ -282,22 +273,18 @@ def process_detection_event(payload, client_ip=None):
                 db.add(notif)
                 _last_notification_time = time.time()
 
-                if messaging:
-                    try:
-                        residents_with_tokens = db.query(Resident).filter(Resident.fcm_token != None).all()
-                        tokens = [r.fcm_token for r in residents_with_tokens if r.fcm_token]
-                        if tokens:
-                            fcm_message = messaging.MulticastMessage(
-                                notification=messaging.Notification(
-                                    title="Garbage Truck Departed",
-                                    body=f"The garbage truck has left {camera_name}. Collection is complete.",
-                                ),
-                                tokens=tokens,
-                            )
-                            response = messaging.send_each_for_multicast(fcm_message)
-                            print(f"[FCM] Departed push sent: {response.success_count} success, {response.failure_count} failures")
-                    except Exception as e:
-                        print(f"[FCM] Failed to send departed push: {e}")
+                try:
+                    residents_with_tokens = db.query(Resident).filter(Resident.fcm_token.is_not(None)).all()
+                    tokens = [r.fcm_token for r in residents_with_tokens if r.fcm_token]
+                    if tokens:
+                        fcm_message = messaging.MulticastMessage(
+                            notification=messaging.Notification(title=notif.title, body=notif.message),
+                            tokens=tokens,
+                        )
+                        response = messaging.send_each_for_multicast(fcm_message)
+                        print(f"[FCM] Departed push sent: {response.success_count} success, {response.failure_count} failures")
+                except Exception as e:
+                    print(f"[FCM] Failed to send departed push: {e}")
 
             audit = AuditLog(
                 user_id=None,

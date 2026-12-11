@@ -1,12 +1,16 @@
+import sys
+from types import SimpleNamespace
+
 import pytest
 from fastapi import WebSocketDisconnect
 
 import app.main as main_module
 from app.config import settings, validate_deployment_settings
-from app.models import Report
+from app.models import Report, Resident
 from app.routers import detection as detection_router
 from app.routers import reports as reports_router
 from app.routers import websocket as websocket_router
+import send_test_truck_push
 
 
 def test_production_configuration_accepts_secure_settings(monkeypatch):
@@ -146,6 +150,68 @@ def test_detector_event_ingestion_requires_detector_key(client, monkeypatch):
         headers={"Authorization": f"Bearer {detector_key}"},
     )
     assert response.status_code == 200
+
+
+def test_confirmed_truck_event_sends_one_audible_push(db, resident_token, monkeypatch):
+    resident = db.query(Resident).one()
+    resident.fcm_token = "test-device-token"
+    db.commit()
+
+    monkeypatch.setattr(websocket_router, "SessionLocal", lambda: db)
+    monkeypatch.setattr(websocket_router, "camera_states", {})
+    monkeypatch.setattr(websocket_router, "focused_camera_id", None)
+    monkeypatch.setattr(websocket_router, "last_event_time", 0)
+    monkeypatch.setattr(websocket_router, "_last_notification_time", None)
+    sent = []
+
+    def send_push(message):
+        sent.append(message)
+        return SimpleNamespace(success_count=1, failure_count=0)
+
+    monkeypatch.setattr(websocket_router.messaging, "send_each_for_multicast", send_push)
+    payload = {"event_type": "truck_present", "camera_id": 1, "confidence": 0.9}
+    first_event = websocket_router.process_detection_event(payload)
+    repeated_event = websocket_router.process_detection_event(payload)
+    assert first_event["notification_id"] is not None
+    assert repeated_event["notification_id"] is None
+
+    message, = sent
+    assert message.tokens == ["test-device-token"]
+    assert message.notification.title == "Garbage Truck Detected"
+    assert message.data == {"event_type": "truck_present"}
+    assert message.android.priority == "high"
+    assert message.android.notification.channel_id == "garbage_collection_alerts"
+    assert message.android.notification.default_sound is True
+    assert message.apns.headers["apns-push-type"] == "alert"
+    assert message.apns.payload.aps.sound == "default"
+
+
+@pytest.mark.parametrize("send", [False, True])
+def test_truck_sound_check_targets_one_resident(db, resident_token, monkeypatch, send):
+    resident = db.query(Resident).one()
+    resident.fcm_token = "test-device-token"
+    db.commit()
+    args = ["send_test_truck_push", "resident1"]
+    if send:
+        args.append("--send")
+    monkeypatch.setattr(sys, "argv", args)
+    monkeypatch.setattr(send_test_truck_push, "initialize_firebase", lambda: None)
+    monkeypatch.setattr(send_test_truck_push, "SessionLocal", lambda: db)
+    calls = []
+    monkeypatch.setattr(
+        send_test_truck_push.messaging, "send", lambda message, dry_run: calls.append((message, dry_run))
+    )
+
+    send_test_truck_push.main()
+
+    (message, dry_run), = calls
+    assert dry_run is not send
+    assert message.token == "test-device-token"
+    assert message.topic is None
+    assert message.condition is None
+    assert message.notification.title.startswith("TEST:")
+    assert message.android.notification.channel_id == "garbage_collection_alerts"
+    assert message.apns.payload.aps.sound == "default"
 
 
 def test_detector_websocket_rejects_anonymous_connections_and_requires_key_for_events(
