@@ -278,7 +278,7 @@ export default function Login() {
               onClick={() => navigate('/register')}
               sx={{ color: '#587d46', fontSize: '0.84rem', textTransform: 'none', fontWeight: 700, p: 0.5, '&:hover': { color: '#3f5d30' } }}
             >
-              Register Admin
+              Register Official
             </Button>
           </Box>
 

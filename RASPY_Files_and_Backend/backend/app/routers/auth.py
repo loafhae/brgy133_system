@@ -291,15 +291,15 @@ def register(body: RegisterRequest, request: Request, db: Session = Depends(get_
     raw_role = (body.roles or 'resident').strip().lower()
 
     if raw_role in ('super_admin', 'admin'):
-        # Administrators can create their own account
-        role = 'super_admin'
-        is_approved = 1
-    elif raw_role == 'official':
-        # Barangay Officials must be registered directly by the Barangay Administrator
+        # Super Admin accounts cannot be self-registered publicly
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Barangay Official accounts cannot self-register publicly. Official accounts must be created directly by the Barangay Administrator in the Admin Portal."
+            detail="Administrator accounts cannot self-register publicly. Please contact the system administrator."
         )
+    elif raw_role == 'official':
+        # Barangay Officials can register publicly, pending administrator approval
+        role = 'official'
+        is_approved = 0
     else:
         # Residents registering themselves must provide Data Privacy Consent (RA 10173)
         role = 'resident'

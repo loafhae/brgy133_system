@@ -69,7 +69,7 @@ export default function Register() {
     setSuccess('');
 
     if (!consentGiven) {
-      setError('You must consent to the collection and processing of your administrative details under RA 10173 and agree to the Terms & Conditions.');
+      setError('You must consent to the collection and processing of your official details under RA 10173 and agree to the Terms & Conditions.');
       return;
     }
 
@@ -103,13 +103,13 @@ export default function Register() {
         gender: formData.gender,
         birthday: formData.birthday,
         mobile,
-        roles: 'super_admin',
+        roles: 'official',
         privacy_consent: true,
       };
 
       await api.post('/auth/register', payload);
 
-      setSuccess('Administrator account registered successfully! You can now log in to access the Barangay 133 Portal.');
+      setSuccess('Barangay Official account registered! Your account is pending administrator approval before you can sign in.');
       setTimeout(() => {
         navigate('/login');
       }, 2500);
@@ -120,7 +120,7 @@ export default function Register() {
       } else if (Array.isArray(detail)) {
         setError(detail.map((e) => e.msg || e.message).join(', '));
       } else {
-        setError('Failed to create administrator account. Please try again.');
+        setError('Failed to create official account. Please try again.');
       }
     } finally {
       setLoading(false);
@@ -176,14 +176,14 @@ export default function Register() {
             </Typography>
             <Chip
               icon={<AdminPanelSettings sx={{ fontSize: '16px !important', color: '#587d46' }} />}
-              label="Admin Portal"
+              label="Official Portal"
               size="small"
               sx={{ bgcolor: '#eef6ec', color: '#385e27', fontWeight: 700, fontSize: '0.75rem' }}
             />
           </Stack>
 
           <Typography variant="subtitle2" sx={{ color: '#556350', fontWeight: 650 }}>
-            Administrator Account Registration
+            Barangay Official Account Registration
           </Typography>
         </Box>
 
@@ -206,10 +206,10 @@ export default function Register() {
               </Typography>
             </Stack>
             <Typography variant="caption" sx={{ color: '#475569', lineHeight: 1.5, display: 'block' }}>
-              • <strong>Administrators:</strong> Create your primary administrative account using this form to access and oversee system operations.
+              • <strong>Barangay Officials:</strong> Register your official account using this form. New accounts require administrator approval before signing in.
             </Typography>
             <Typography variant="caption" sx={{ color: '#475569', lineHeight: 1.5, display: 'block' }}>
-              • <strong>Barangay Officials:</strong> Official accounts are created exclusively by the Barangay Administrator inside the Admin Portal (Users Management).
+              • <strong>Administrators:</strong> Super Admin accounts are provisioned internally and cannot be self-registered.
             </Typography>
             <Typography variant="caption" sx={{ color: '#475569', lineHeight: 1.5, display: 'block' }}>
               • <strong>Residents:</strong> Residents can register themselves directly through the <strong>Barangay 133 Mobile Application</strong>, which includes the mandatory Data Privacy Act (RA 10173) consent.
@@ -230,9 +230,9 @@ export default function Register() {
         )}
 
         <form onSubmit={handleSubmit}>
-          {/* Section 1: Administrator Personal Information */}
+          {/* Section 1: Official Personal Information */}
           <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#b93636', mb: 1.5, letterSpacing: 0.5 }}>
-            1. ADMINISTRATOR PERSONAL INFORMATION
+            1. OFFICIAL PERSONAL INFORMATION
           </Typography>
 
           <Grid container spacing={2} sx={{ mb: 3 }}>
@@ -334,7 +334,7 @@ export default function Register() {
 
           {/* Section 2: Account Credentials */}
           <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#b93636', mb: 1.5, letterSpacing: 0.5 }}>
-            2. ADMINISTRATOR CREDENTIALS
+            2. OFFICIAL CREDENTIALS
           </Typography>
 
           <Grid container spacing={2} sx={{ mb: 3 }}>
@@ -467,12 +467,12 @@ export default function Register() {
                   checked={consentGiven}
                   onChange={(e) => setConsentGiven(e.target.checked)}
                   sx={{ color: '#7d9c65', '&.Mui-checked': { color: '#587d46' } }}
-                  inputProps={{ 'aria-label': 'Consent to administrative data collection under RA 10173' }}
+                  inputProps={{ 'aria-label': 'Consent to official data collection under RA 10173' }}
                 />
               }
               label={
                 <Typography variant="body2" sx={{ color: '#334155', fontSize: '0.82rem', lineHeight: 1.55 }}>
-                  I certify that I am an authorized Administrator of <strong>Barangay 133, Tondo, Manila</strong>. Pursuant to the <strong>Data Privacy Act of 2012 (Republic Act No. 10173)</strong>, I expressly consent to the collection, authentication, and processing of my credentials and activities for system governance and audit logging. I have read and agree to the{' '}
+                  I certify that I am an authorized Barangay Official of <strong>Barangay 133, Tondo, Manila</strong>. Pursuant to the <strong>Data Privacy Act of 2012 (Republic Act No. 10173)</strong>, I expressly consent to the collection, authentication, and processing of my credentials and activities for system governance and audit logging. I have read and agree to the{' '}
                   <a href="/terms-and-conditions" target="_blank" rel="noopener noreferrer" style={{ color: '#587d46', fontWeight: 700, textDecoration: 'underline' }}>
                     Terms & Conditions
                   </a>{' '}
@@ -507,10 +507,10 @@ export default function Register() {
             {loading ? (
               <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
                 <CircularProgress size={18} color="inherit" />
-                <span>Creating Administrator Account...</span>
+                <span>Creating Official Account...</span>
               </Stack>
             ) : (
-              'Register Administrator Account'
+              'Register Official Account'
             )}
           </Button>
 
