@@ -8,3 +8,24 @@
 tunnel_*.txt
 .env
 .env.*
+
+# Python dependencies
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Node dependencies
+node_modules/
+
+# Private environment configuration
+.env
+.env.*
+!.env.example
+
+# Backups and logs
+*.bak
+*.log
+
+# Local credentials
+.cloudflared/
